@@ -69,6 +69,13 @@ def gaussian_filter_bank(M, N, O, J, sigma_0, fourier=True):
     return gaussians
 
 
+def _origin_centered_grid(M, N, O):
+    # Negate after floor division so odd lengths put zero at the FFT origin.
+    shape = (M, N, O)
+    axes = tuple(slice(-(length // 2), (length + 1) // 2) for length in shape)
+    return np.fft.ifftshift(np.mgrid[axes].astype('float32'), axes=(1, 2, 3))
+
+
 def gaussian_3d(M, N, O, sigma, fourier=True):
     """
         Computes a 3D Gaussian filter.
@@ -89,11 +96,7 @@ def gaussian_3d(M, N, O, sigma, fourier=True):
             numpy array of size (M, N, O) and type float32 ifftshifted such
             that the origin is at the point [0, 0, 0]
     """
-    grid = np.fft.ifftshift(
-        np.mgrid[-M // 2:-M // 2 + M,
-                 -N // 2:-N // 2 + N,
-                 -O // 2:-O // 2 + O].astype('float32'),
-        axes=(1,2,3))
+    grid = _origin_centered_grid(M, N, O)
     _sigma = sigma
     if fourier:
         grid[0] *= 2 * np.pi / M
@@ -136,11 +139,7 @@ def solid_harmonic_3d(M, N, O, sigma, l, fourier=True):
             It is ifftshifted such that the origin is at the point [., 0, 0, 0]
     """
     solid_harm = np.zeros((2*l+1, M, N, O), np.complex64)
-    grid = np.fft.ifftshift(
-        np.mgrid[-M // 2:-M // 2 + M,
-                 -N // 2:-N // 2 + N,
-                 -O // 2:-O // 2 + O].astype('float32'),
-        axes=(1,2,3))
+    grid = _origin_centered_grid(M, N, O)
     _sigma = sigma
 
     if fourier:
