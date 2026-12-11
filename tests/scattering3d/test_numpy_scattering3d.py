@@ -99,3 +99,30 @@ def test_scattering_batch_shape_agnostic(backend):
         assert Sx.shape[:-3] == test_shape[:-3]
         assert Sx.dtype == np.dtype(np.float32)
 
+
+@pytest.mark.parametrize("shape", [(8, 10, 12), (9, 10, 12), (8, 11, 12),
+                                 (8, 10, 13), (9, 11, 13)])
+def test_scattering_of_constant_volume(shape):
+    scattering = HarmonicScattering3D(J=1, shape=shape, L=2, max_order=1,
+                                      integral_powers=(1.0,), frontend='numpy')
+    volume = np.full(shape, 0.5, dtype=np.float32)
+    per_voxel = scattering(volume)[..., 0] / volume.size
+    assert per_voxel.shape == (2, 3)
+    np.testing.assert_allclose(per_voxel[:, 0], 0.5, rtol=1e-6)
+    np.testing.assert_allclose(per_voxel[:, 1:], 0, atol=1e-6)
+
+
+@pytest.mark.parametrize("fourier", [True, False])
+def test_gaussian_filter_origin_on_odd_grid(fourier):
+    from kymatio.scattering3d.filter_bank import gaussian_3d
+
+    shape, sigma = (9, 7, 11), 1.5
+    kernel = gaussian_3d(*shape, sigma, fourier=fourier)
+    coords = [np.fft.fftfreq(n) * (2 * np.pi if fourier else n) for n in shape]
+    squared_radius = sum(grid**2 for grid in np.meshgrid(*coords, indexing='ij'))
+    if fourier:
+        expected = np.exp(-0.5 * squared_radius * sigma**2)
+    else:
+        expected = np.exp(-0.5 * squared_radius / sigma**2)
+        expected /= (2 * np.pi)**1.5 * sigma**3
+    np.testing.assert_allclose(kernel, expected, atol=1e-7, rtol=1e-6)
